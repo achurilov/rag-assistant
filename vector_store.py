@@ -8,16 +8,8 @@ from chromadb.config import Settings
 from typing import List, Dict, Any
 import os
 from openai import OpenAI
-from dotenv import load_dotenv
-from pathlib import Path
 
-
-env_path = Path(__file__).parent.parent / '.env'
-if env_path.exists():
-    load_dotenv(env_path)
-else:
-    # Пытаемся загрузить из текущей директории
-    load_dotenv()
+import config
 
 
 class VectorStore:
@@ -33,6 +25,9 @@ class VectorStore:
         """
         self.collection_name = collection_name
         self.persist_directory = persist_directory
+        self.embedding_model = config.OPENAI_EMBEDDING_MODEL
+        if not self.embedding_model:
+            raise ValueError("OPENAI_EMBEDDING_MODEL не установлен")
         
         # Инициализация ChromaDB клиента
         self.client = chromadb.PersistentClient(path=persist_directory)
@@ -49,7 +44,7 @@ class VectorStore:
             print(f"Создана новая коллекция '{collection_name}'")
         
         # OpenAI клиент для создания embeddings
-        self.openai_client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+        self.openai_client = OpenAI(api_key=config.OPENAI_API_KEY)
     
     def _chunk_text(self, text: str, chunk_size: int = 500, overlap: int = 100) -> List[str]:
         """
@@ -267,7 +262,7 @@ class VectorStore:
         """
         response = self.openai_client.embeddings.create(
             input=text,
-            model="text-embedding-3-small"
+            model=self.embedding_model
         )
         return response.data[0].embedding
     
@@ -321,7 +316,7 @@ if __name__ == "__main__":
     # Тестирование векторного хранилища
     import sys
     
-    if not os.getenv("OPENAI_API_KEY"):
+    if not config.OPENAI_API_KEY:
         print("Ошибка: установите переменную окружения OPENAI_API_KEY")
         sys.exit(1)
     

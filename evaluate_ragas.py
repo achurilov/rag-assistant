@@ -3,18 +3,9 @@
 Использует OpenAI API для RAG и для метрик RAGAS.
 """
 
-import os
 import sys
-from pathlib import Path
-from dotenv import load_dotenv
 
-# Загрузка переменных окружения из .env файла
-env_path = Path(__file__).parent.parent / '.env'
-if env_path.exists():
-    load_dotenv(env_path)
-else:
-    load_dotenv()
-
+import config
 from datasets import Dataset
 from ragas import evaluate
 
@@ -115,7 +106,7 @@ def evaluate_rag_system():
     print()
     
     # Проверка наличия API ключа
-    if not os.getenv("OPENAI_API_KEY"):
+    if not config.OPENAI_API_KEY:
         print("[ОШИБКА] OPENAI_API_KEY не установлен")
         print("\nУстановите переменную окружения:")
         print("  Windows (PowerShell): $env:OPENAI_API_KEY='your-key'")
@@ -131,8 +122,7 @@ def evaluate_rag_system():
         pipeline = RAGPipeline(
             collection_name="api_rag_collection",
             cache_db_path="api_rag_cache.db",
-            data_file="data/docs.txt",
-            model="gpt-4o-mini"
+            data_file="data/docs.txt"
         )
         print("\n[OK] RAG система готова к оценке\n")
     except Exception as e:

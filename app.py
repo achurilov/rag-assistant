@@ -3,19 +3,9 @@
 """
 
 import sys
-import os
-from pathlib import Path
-from dotenv import load_dotenv
-from rag_pipeline import RAGPipeline
 
-# Загрузка переменных окружения из .env файла
-# Ищем .env в корне проекта (на уровень выше)
-env_path = Path(__file__).parent.parent / '.env'
-if env_path.exists():
-    load_dotenv(env_path)
-else:
-    # Пытаемся загрузить из текущей директории
-    load_dotenv()
+import config
+from rag_pipeline import RAGPipeline
 
 
 def print_banner():
@@ -100,7 +90,7 @@ def main():
     print_banner()
     
     # Проверка наличия API ключа
-    if not os.getenv("OPENAI_API_KEY"):
+    if not config.OPENAI_API_KEY:
         print("❌ Ошибка: переменная окружения OPENAI_API_KEY не установлена")
         print("\nУстановите её следующим образом:")
         print("  Windows (PowerShell): $env:OPENAI_API_KEY='your-key'")
@@ -114,8 +104,7 @@ def main():
         pipeline = RAGPipeline(
             collection_name="api_rag_collection",
             cache_db_path="api_rag_cache.db",
-            data_file="data/docs.txt",
-            model="gpt-4o-mini"
+            data_file="data/docs.txt"
         )
         print("\n✅ Система готова к работе!\n")
         

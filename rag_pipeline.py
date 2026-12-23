@@ -4,9 +4,9 @@
 """
 
 from typing import Dict, Any, List
-import os
 from openai import OpenAI
 
+import config
 from vector_store import VectorStore
 from cache import RAGCache
 
@@ -18,7 +18,7 @@ class RAGPipeline:
                  collection_name: str = "rag_collection",
                  cache_db_path: str = "rag_cache.db",
                  data_file: str = "data/docs.txt",
-                 model: str = "gpt-4o-mini"):
+                 model: str | None = None):
         """
         Инициализация RAG pipeline.
         
@@ -26,14 +26,16 @@ class RAGPipeline:
             collection_name: имя коллекции в ChromaDB
             cache_db_path: путь к базе данных кеша
             data_file: путь к файлу с документами
-            model: модель OpenAI для генерации ответов
+            model: модель OpenAI для генерации ответов, по умолчанию OPENAI_MODEL
         """
         # Проверка API ключа
-        if not os.getenv("OPENAI_API_KEY"):
+        if not config.OPENAI_API_KEY:
             raise ValueError("OPENAI_API_KEY не установлен")
         
-        self.model = model
-        self.openai_client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+        self.model = model if model is not None else config.OPENAI_MODEL
+        if not self.model:
+            raise ValueError("OPENAI_MODEL не установлен")
+        self.openai_client = OpenAI(api_key=config.OPENAI_API_KEY)
         
         # Инициализация компонентов
         print("Инициализация векторного хранилища...")

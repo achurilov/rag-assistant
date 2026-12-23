@@ -28,3 +28,5 @@ cache.json
 .DS_Store
 Thumbs.db
 
+/chroma_db/
+/api_rag_cache.db
