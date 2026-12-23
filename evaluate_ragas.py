@@ -10,8 +10,13 @@ from openai import AsyncOpenAI
 from pydantic import BaseModel
 from ragas import Dataset, Experiment, experiment
 from ragas.backends.inmemory import InMemoryBackend
+from ragas.embeddings.base import embedding_factory
 from ragas.llms import llm_factory
-from ragas.metrics.collections import ContextPrecisionWithReference, Faithfulness
+from ragas.metrics.collections import (
+    AnswerRelevancy,
+    ContextPrecisionWithReference,
+    Faithfulness,
+)
 from ragas.metrics.result import MetricResult
 
 import config
@@ -54,6 +59,7 @@ class EvaluationSample(BaseModel):
 class EvaluationResult(EvaluationSample):
     faithfulness: float | None
     context_precision: float | None
+    answer_relevancy: float | None
 
 
 def prepare_dataset(
@@ -90,6 +96,7 @@ async def evaluate_sample(
     row: EvaluationSample,
     faithfulness: Faithfulness,
     context_precision: ContextPrecisionWithReference,
+    answer_relevancy: AnswerRelevancy,
 ) -> EvaluationResult:
     faithfulness_score = await metric_value(
         "Faithfulness",
@@ -109,20 +116,30 @@ async def evaluate_sample(
             retrieved_contexts=row.retrieved_contexts,
         ),
     )
+    answer_relevancy_score = await metric_value(
+        "Answer Relevancy",
+        row.user_input,
+        answer_relevancy.ascore(user_input=row.user_input, response=row.response),
+    )
     return EvaluationResult(
         **row.model_dump(),
         faithfulness=faithfulness_score,
         context_precision=context_precision_score,
+        answer_relevancy=answer_relevancy_score,
     )
 
 
 async def run_experiment(dataset: Dataset[EvaluationSample], model: str) -> Experiment:
     async with AsyncOpenAI(api_key=config.OPENAI_API_KEY) as client:
         llm = llm_factory(model, client=client)
+        embeddings = embedding_factory(
+            "openai", model=config.OPENAI_EMBEDDING_MODEL, client=client
+        )
         return await evaluate_sample.arun(
             dataset,
             faithfulness=Faithfulness(llm=llm),
             context_precision=ContextPrecisionWithReference(llm=llm),
+            answer_relevancy=AnswerRelevancy(llm=llm, embeddings=embeddings),
         )
 
 
@@ -136,6 +153,7 @@ def print_results(dataset: Dataset[EvaluationSample], result: Experiment) -> Non
     metrics = (
         ("faithfulness", "Faithfulness"),
         ("context_precision", "Context Precision"),
+        ("answer_relevancy", "Answer Relevancy"),
     )
 
     print(f"\nРЕЗУЛЬТАТЫ ОЦЕНКИ — {result.name}")
@@ -184,7 +202,7 @@ def evaluate_rag_system() -> None:
         )
         dataset = prepare_dataset(pipeline, EVALUATION_CASES)
         print("\n[*] Запуск эксперимента RAGAS...")
-        print("   Метрики: Faithfulness, Context Precision")
+        print("   Метрики: Faithfulness, Context Precision, Answer Relevancy")
         result = asyncio.run(run_experiment(dataset, config.OPENAI_MODEL))
         print_results(dataset, result)
     except Exception as error:
